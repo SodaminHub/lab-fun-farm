@@ -28,6 +28,8 @@ Player* create_player(void)
     player->stamina = BASE_STAMINA;
     player->max_stamina = BASE_STAMINA;
     player->gold = BASE_GOLD;
+    player->attack = BASE_ATTACK;
+    player->defense = BASE_DEFENSE;
 
     printf("Введите имя фермера: ");
 
@@ -67,6 +69,8 @@ void show_player(const Player* player)
     printf("Здоровье: %d/%d\n", player->hp, player->max_hp);
     printf("Выносливость: %d/%d\n", player->stamina, player->max_stamina);
     printf("Золото: %d\n", player->gold);
+    printf("Атака: %d\n", player->attack);
+    printf("Защита: %d\n", player->defense);
     printf("Вес рюкзака: %d/%d\n",
         player->backpack.current_weight,
         player->backpack.max_capacity);

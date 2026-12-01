@@ -41,6 +41,8 @@ typedef struct Backpack {
 #define BASE_HEALTH 100
 #define BASE_STAMINA 50
 #define BASE_GOLD 100
+#define BASE_ATTACK 5
+#define BASE_DEFENSE 2
 
 typedef struct Player {
     char name[MAX_NAME_LEN];
@@ -52,6 +54,9 @@ typedef struct Player {
     int max_stamina;
 
     int gold;
+
+    int attack;
+    int defense;
 
     int x;
     int y;
