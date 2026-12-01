@@ -1,6 +1,7 @@
 #include "adventure.h"
 #include "map.h"
 #include "utils.h"
+#include "entity.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -114,7 +115,9 @@ static void show_adventure_status(
     int player_x,
     int day,
     int hour,
-    int show_floor_info)
+    int show_floor_info,
+    Entity* entities,
+    int entity_count)
 {
     if (show_floor_info)
     {
@@ -136,7 +139,12 @@ static void show_adventure_status(
         player->backpack.load_state == LIGHT ? "Налегке" :
         player->backpack.load_state == NORMAL ? "Норма" : "Перегруз");
 
-    print_map(map, player_y, player_x);
+    print_map(
+        map,
+        player_y,
+        player_x,
+        entities,
+        entity_count);
 }
 
 static int process_player_move(
@@ -197,7 +205,9 @@ static TurnResult handle_player_turn(
     int* moves,
     int* emergency_evacuation,
     int day,
-    int hour)
+    int hour,
+    Entity* entities,
+    int entity_count)
 {
     int key;
 
@@ -252,7 +262,8 @@ static TurnResult handle_player_turn(
 
     show_adventure_status(
         player, map, *player_y, *player_x,
-        day, hour, 0);
+        day, hour, 0,
+        entities, entity_count);
 
     return TURN_CONTINUE;
 }
@@ -337,9 +348,25 @@ void adventure(Player* player, int* current_day, int* current_hour)
             return;
         }
 
+        int entity_count = 0;
+
+        Entity* entities = create_entities(
+            map,
+            current_floor,
+            player_x,
+            player_y,
+            &entity_count);
+
+        if (entities == NULL)
+        {
+            evacuate_player(&map);
+            return;
+        }
+
         show_adventure_status(
             player, map, player_y, player_x,
-            *current_day, *current_hour, 1);
+            *current_day, *current_hour, 1,
+            entities, entity_count);
 
         int moves = 0;
         int emergency_evacuation = 0;
@@ -354,7 +381,9 @@ void adventure(Player* player, int* current_day, int* current_hour)
                 &moves,
                 &emergency_evacuation,
                 *current_day,
-                *current_hour);
+                *current_hour,
+                entities,
+                entity_count);
 
             if (result == TURN_CONTINUE)
             {
@@ -363,6 +392,7 @@ void adventure(Player* player, int* current_day, int* current_hour)
 
             if (result == TURN_EXIT)
             {
+                free_entities(&entities);
                 evacuate_player(&map);
                 printf("\nВы вернулись домой!\n");
                 return;
@@ -370,6 +400,7 @@ void adventure(Player* player, int* current_day, int* current_hour)
 
             if (result == TURN_EVACUATE)
             {
+                free_entities(&entities);
                 evacuate_player(&map);
                 return;
             }
@@ -386,10 +417,12 @@ void adventure(Player* player, int* current_day, int* current_hour)
             current_hour,
             &current_floor))
         {
+            free_entities(&entities);
             evacuate_player(&map);
             return;
         }
 
+        free_entities(&entities);
         evacuate_player(&map);
     }
 }

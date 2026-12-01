@@ -27,7 +27,13 @@ typedef enum Direction {
 Map* create_map(int width, int height);
 void free_map(Map** map);
 void generate_map(Map* map);
-void print_map(const Map* map, int player_y, int player_x);
+struct Entity;
+void print_map(
+    const Map* map,
+    int player_y,
+    int player_x,
+    const struct Entity* entities,
+    int entity_count);
 int control_player(Map* map, int* player_y, int* player_x, int key);
 int place_stairs(Map* map, char stair, int excluded_y, int excluded_x);
 int place_stairs_up(Map* map, int* stair_y, int* stair_x);

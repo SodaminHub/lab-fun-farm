@@ -47,6 +47,8 @@ typedef struct Entity
 Entity* create_entities(
     const Map* map,
     int floor,
+    int player_x,
+    int player_y,
     int* entity_count);
 
 void free_entities(Entity** entities);

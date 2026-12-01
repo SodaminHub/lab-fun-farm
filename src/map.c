@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include "entity.h"
 
 Map* create_map(int width, int height) {
     if (width <= 0 || height <= 0) {
@@ -90,24 +91,55 @@ void generate_map(Map* map) {
     }
 }
 
-void print_map(const Map* map, int player_y, int player_x) {
-    if (map == NULL || map->cells == NULL) {
+void print_map(
+    const Map* map,
+    int player_y,
+    int player_x,
+    const struct Entity* entities,
+    int entity_count)
+{
+    if (map == NULL || map->cells == NULL)
+    {
         return;
     }
 
-    for (int i = 0; i < map->height; i++) {
-        for (int j = 0; j < map->width; j++) {
-
-            if (i == player_y && j == player_x) {
+    for (int i = 0; i < map->height; i++)
+    {
+        for (int j = 0; j < map->width; j++)
+        {
+            if (i == player_y && j == player_x)
+            {
                 printf("@ ");
+                continue;
             }
-            else {
+
+            int entity_found = 0;
+
+            if (entities != NULL)
+            {
+                for (int k = 0; k < entity_count; k++)
+                {
+                    if (entities[k].is_alive &&
+                        entities[k].x == j &&
+                        entities[k].y == i)
+                    {
+                        printf("%c ", entities[k].symbol);
+                        entity_found = 1;
+                        break;
+                    }
+                }
+            }
+
+            if (!entity_found)
+            {
                 printf("%c ", map->cells[i][j]);
             }
         }
+
         printf("\n");
     }
 }
+
 int control_player(Map* map, int* player_y, int* player_x, int key)
 {
     if (map == NULL || map->cells == NULL ||
