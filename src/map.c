@@ -63,29 +63,25 @@ void free_map(Map** map) {
     *map = NULL;
 }
 
-void generate_map(Map* map) {
-    if (map == NULL || map->cells == NULL) {
+void generate_map(Map* map)
+{
+    if (map == NULL || map->cells == NULL)
+    {
         return;
     }
 
-    int obstacle_percent = MIN_OBSTACLE_PERCENT +
-        rand() % (MAX_OBSTACLE_PERCENT - MIN_OBSTACLE_PERCENT + 1);
-
-    for (int i = 0; i < map->height; i++) {
-        for (int j = 0; j < map->width; j++) {
+    for (int i = 0; i < map->height; i++)
+    {
+        for (int j = 0; j < map->width; j++)
+        {
             if (i == 0 || i == map->height - 1 ||
-                j == 0 || j == map->width - 1) {
+                j == 0 || j == map->width - 1)
+            {
                 map->cells[i][j] = '#';
             }
-            else {
-                int chance = rand() % 100;
-
-                if (chance < obstacle_percent) {
-                    map->cells[i][j] = (rand() % 2 == 0) ? 'T' : 'R';
-                }
-                else {
-                    map->cells[i][j] = '.';
-                }
+            else
+            {
+                map->cells[i][j] = '.';
             }
         }
     }
@@ -200,6 +196,7 @@ int control_player(Map* map, int* player_y, int* player_x, int key)
 
     return 1;
 }
+
 int place_stairs(Map* map, char stair, int excluded_y, int excluded_x) {
     if (map == NULL || map->cells == NULL) {
         return 0;

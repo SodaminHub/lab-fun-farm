@@ -417,7 +417,7 @@ int main()
 		}
 
 		case 12:
-			adventure(player, &current_day, &current_hour);
+			adventure(player, &current_day, &current_hour, item_names);
 			break;
 
 		case 13:

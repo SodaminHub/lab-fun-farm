@@ -23,7 +23,10 @@ static int get_entity_count(const Map* map)
 
     int area = (map->width - 2) * (map->height - 2);
 
-    int count = area / ENTITY_AREA_DIVISOR;
+    int obstacle_percent = MIN_OBSTACLE_PERCENT +
+        rand() % (MAX_OBSTACLE_PERCENT - MIN_OBSTACLE_PERCENT + 1);
+
+    int count = area * obstacle_percent / 100;
 
     if (count < MIN_ENTITIES)
     {
@@ -239,4 +242,126 @@ void free_entities(Entity** entities)
 
     free(*entities);
     *entities = NULL;
+}
+
+Entity* find_entity_at(
+    Entity* entities,
+    int entity_count,
+    int x,
+    int y)
+{
+    if (entities == NULL || entity_count <= 0)
+    {
+        return NULL;
+    }
+
+    for (int i = 0; i < entity_count; i++)
+    {
+        if (entities[i].is_alive &&
+            entities[i].x == x &&
+            entities[i].y == y)
+        {
+            return &entities[i];
+        }
+    }
+
+    return NULL;
+}
+
+void gather_resource(
+    Player* player,
+    Entity* entity,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN])
+{
+    if (player == NULL || entity == NULL ||
+        item_names == NULL || !entity->is_alive)
+    {
+        return;
+    }
+
+    if (entity->type != ENT_TREE && entity->type != ENT_ROCK)
+    {
+        return;
+    }
+
+    entity->hp -= player->attack;
+
+    if (entity->hp < 0)
+    {
+        entity->hp = 0;
+    }
+
+    printf(
+        "\nВы добываете ресурс! Прочность: %d/%d\n",
+        entity->hp,
+        entity->max_hp);
+
+    if (entity->hp == 0)
+    {
+        entity->is_alive = 0;
+
+        int drop_id = entity->drop_item_id;
+        int free_slot = -1;
+
+        for (int i = 0; i < INVENTORY_SIZE; i++)
+        {
+            if (player->backpack.slots[i] == ID_EMPTY)
+            {
+                free_slot = i;
+                break;
+            }
+        }
+
+        if (drop_id <= ID_EMPTY || drop_id >= MAX_ITEMS)
+        {
+            printf("Ошибка: неизвестный предмет!\n");
+            return;
+        }
+
+        if (free_slot == -1)
+        {
+            printf("Рюкзак полон! Предмет потерян.\n");
+            return;
+        }
+
+        player->backpack.slots[free_slot] = drop_id;
+
+        update_backpack(&player->backpack);
+
+        printf(
+            "Получен предмет: %s!\n",
+            item_names[drop_id]);
+    }
+}
+
+void use_healing_entity(Player* player, Entity* entity)
+{
+    if (player == NULL || entity == NULL ||
+        !entity->is_alive || entity->type != ENT_HEAL)
+    {
+        return;
+    }
+
+    int old_hp = player->hp;
+    int old_stamina = player->stamina;
+
+    player->hp += 30;
+    player->stamina += 15;
+
+    if (player->hp > player->max_hp)
+    {
+        player->hp = player->max_hp;
+    }
+
+    if (player->stamina > player->max_stamina)
+    {
+        player->stamina = player->max_stamina;
+    }
+
+    entity->is_alive = 0;
+
+    printf(
+        "\nАптечка использована! HP: +%d, stamina: +%d\n",
+        player->hp - old_hp,
+        player->stamina - old_stamina);
 }

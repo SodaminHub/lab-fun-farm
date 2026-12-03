@@ -117,7 +117,8 @@ static void show_adventure_status(
     int hour,
     int show_floor_info,
     Entity* entities,
-    int entity_count)
+    int entity_count,
+    const char* last_event)
 {
     if (show_floor_info)
     {
@@ -132,6 +133,13 @@ static void show_adventure_status(
         player->hp, player->max_hp,
         player->stamina, player->max_stamina,
         player->gold);
+
+    if (last_event != NULL && last_event[0] != '\0') {
+        printf("Последнее событие: %s\n", last_event);
+    }
+    else {
+        printf("Последнее событие: нет\n");
+    }
 
     printf("Вес: %d/%d | Нагрузка: %s\n",
         player->backpack.current_weight,
@@ -207,7 +215,9 @@ static TurnResult handle_player_turn(
     int day,
     int hour,
     Entity* entities,
-    int entity_count)
+    int entity_count,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    char* last_event)
 {
     int key;
 
@@ -241,6 +251,127 @@ static TurnResult handle_player_turn(
         return TURN_CONTINUE;
     }
 
+    int target_y = *player_y;
+    int target_x = *player_x;
+
+    switch (key)
+    {
+    case 'w':
+    case 'W':
+    case 0x0446:
+    case 0x0426:
+        target_y--;
+        break;
+
+    case 's':
+    case 'S':
+    case 0x044B:
+    case 0x042B:
+        target_y++;
+        break;
+
+    case 'a':
+    case 'A':
+    case 0x0444:
+    case 0x0424:
+        target_x--;
+        break;
+
+    case 'd':
+    case 'D':
+    case 0x0432:
+    case 0x0412:
+        target_x++;
+        break;
+
+    default:
+        break;
+    }
+
+    printf(
+        "DEBUG: player=(%d, %d), target=(%d, %d)\n",
+        *player_x,
+        *player_y,
+        target_x,
+        target_y);
+    printf(
+        "DEBUG: map cell='%c'\n",
+        map->cells[target_y][target_x]);
+
+    Entity* target_entity = find_entity_at(
+        entities,
+        entity_count,
+        target_x,
+        target_y);
+    printf(
+    "\nDEBUG: target=(%d, %d), entity=%p\n",
+    target_x,
+    target_y,
+    (void*)target_entity);
+
+    for (int i = 0; i < entity_count; i++)
+    {
+        if (entities[i].is_alive)
+        {
+            printf(
+                "DEBUG entity: symbol=%c, x=%d, y=%d\n",
+                entities[i].symbol,
+                entities[i].x,
+                entities[i].y);
+        }
+    }
+
+    if (target_entity != NULL) {
+        printf("Вы встретили сущность: %c\n", target_entity->symbol);
+
+        if (target_entity->type == ENT_TREE ||
+            target_entity->type == ENT_ROCK) {
+
+            if (player->stamina < 2) {
+                printf("Недостаточно выносливости!\n");
+                return TURN_CONTINUE;
+            }
+
+            player->stamina -= 2;
+            gather_resource(player, target_entity, item_names);
+            snprintf(
+                last_event,
+                128,
+                "%s: прочность %d/%d",
+                target_entity->type == ENT_TREE ? "Добыча дерева" : "Добыча камня",
+                target_entity->hp,
+                target_entity->max_hp);
+        }
+        else if (target_entity->type == ENT_HEAL) {
+            *player_y = target_y;
+            *player_x = target_x;
+
+            use_healing_entity(player, target_entity);
+            snprintf(
+                last_event,
+                128,
+                "Использована аптечка: HP %d/%d, stamina %d/%d",
+                player->hp,
+                player->max_hp,
+                player->stamina,
+                player->max_stamina);
+        }
+
+        show_adventure_status(
+            player,
+            map,
+            *player_y,
+            *player_x,
+            day,
+            hour,
+            0,
+            entities,
+            entity_count,
+            last_event);
+
+        return TURN_CONTINUE;
+    }
+
     if (!control_player(map, player_y, player_x, key))
     {
         printf("Нельзя пройти в этом направлении!\n");
@@ -263,7 +394,8 @@ static TurnResult handle_player_turn(
     show_adventure_status(
         player, map, *player_y, *player_x,
         day, hour, 0,
-        entities, entity_count);
+        entities, entity_count,
+        last_event);
 
     return TURN_CONTINUE;
 }
@@ -324,7 +456,11 @@ static void evacuate_player(Map** map)
     free_map(map);
 }
 
-void adventure(Player* player, int* current_day, int* current_hour)
+void adventure(
+    Player* player,
+    int* current_day,
+    int* current_hour,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN])
 {
     if (!validate_adventure(player, current_day, current_hour))
     {
@@ -336,6 +472,7 @@ void adventure(Player* player, int* current_day, int* current_hour)
     int player_y = 1;
     int player_x = 1;
     int current_floor = 1;
+    char last_event[128] = "Приключение началось";
 
     Map* map = NULL;
 
@@ -366,7 +503,8 @@ void adventure(Player* player, int* current_day, int* current_hour)
         show_adventure_status(
             player, map, player_y, player_x,
             *current_day, *current_hour, 1,
-            entities, entity_count);
+            entities, entity_count,
+            last_event);
 
         int moves = 0;
         int emergency_evacuation = 0;
@@ -383,7 +521,9 @@ void adventure(Player* player, int* current_day, int* current_hour)
                 *current_day,
                 *current_hour,
                 entities,
-                entity_count);
+                entity_count,
+                item_names,
+                last_event);
 
             if (result == TURN_CONTINUE)
             {

@@ -4,8 +4,8 @@
 #include "player.h"
 #include "map.h"
 
-#define MIN_ENTITIES 5
-#define MAX_ENTITIES 15
+#define MIN_ENTITIES 10
+#define MAX_ENTITIES 150
 
 #define BASE_RESOURCE_HP 10
 #define BASE_MONSTER_HP 20
@@ -52,4 +52,17 @@ Entity* create_entities(
     int* entity_count);
 
 void free_entities(Entity** entities);
+
+Entity* find_entity_at(
+    Entity* entities,
+    int entity_count,
+    int x,
+    int y);
 #endif
+
+void gather_resource(
+    Player* player,
+    Entity* entity,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN]);
+
+void use_healing_entity(Player* player, Entity* entity);
