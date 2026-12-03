@@ -7,12 +7,15 @@
 
 static EntityType get_random_entity_type(void);
 
+static int get_scaled_value(int base_value, int floor);
+
 static void initialize_entity(
     Entity* entity,
     EntityType type,
     int x,
     int y,
     int floor);
+
 
 static int get_entity_count(const Map* map)
 {
@@ -39,6 +42,54 @@ static int get_entity_count(const Map* map)
     }
 
     return count;
+}
+
+static void initialize_entity(
+    Entity* entity,
+    EntityType type,
+    int x,
+    int y,
+    int floor)
+{
+    entity->type = type;
+    entity->x = x;
+    entity->y = y;
+    entity->is_alive = 1;
+
+    entity->attack = 0;
+    entity->defense = 0;
+    entity->drop_item_id = ID_EMPTY;
+    entity->gold_reward = 0;
+
+    switch (type)
+    {
+    case ENT_TREE:
+        entity->symbol = 'T';
+        entity->hp = get_scaled_value(BASE_RESOURCE_HP, floor);
+        entity->drop_item_id = ID_WOOD;
+        break;
+
+    case ENT_ROCK:
+        entity->symbol = 'R';
+        entity->hp = get_scaled_value(BASE_RESOURCE_HP * 2, floor);
+        entity->drop_item_id = ID_STONE;
+        break;
+
+    case ENT_HEAL:
+        entity->symbol = '+';
+        entity->hp = 1;
+        break;
+
+    case ENT_MONSTER:
+        entity->symbol = 'M';
+        entity->hp = get_scaled_value(BASE_MONSTER_HP, floor);
+        entity->attack = get_scaled_value(BASE_MONSTER_ATTACK, floor);
+        entity->defense = get_scaled_value(BASE_MONSTER_DEFENSE, floor);
+        entity->gold_reward = 20 * floor;
+        break;
+    }
+
+    entity->max_hp = entity->hp;
 }
 
 static int is_valid_entity_position(
@@ -140,50 +191,122 @@ static int get_scaled_value(int base_value, int floor)
     return value;
 }
 
-static void initialize_entity(
-    Entity* entity,
-    EntityType type,
-    int x,
-    int y,
-    int floor)
+static int calculate_damage(int attack, int defense)
 {
-    entity->type = type;
-    entity->x = x;
-    entity->y = y;
-    entity->is_alive = 1;
+    int damage = attack - (defense / 2);
 
-    entity->attack = 0;
-    entity->defense = 0;
-    entity->drop_item_id = ID_EMPTY;
-
-    switch (type)
+    if (damage < 1)
     {
-    case ENT_TREE:
-        entity->symbol = 'T';
-        entity->hp = get_scaled_value(BASE_RESOURCE_HP, floor);
-        entity->drop_item_id = ID_WOOD;
-        break;
-
-    case ENT_ROCK:
-        entity->symbol = 'R';
-        entity->hp = get_scaled_value(BASE_RESOURCE_HP * 2, floor);
-        entity->drop_item_id = ID_STONE;
-        break;
-
-    case ENT_HEAL:
-        entity->symbol = '+';
-        entity->hp = 1;
-        break;
-
-    case ENT_MONSTER:
-        entity->symbol = 'M';
-        entity->hp = get_scaled_value(BASE_MONSTER_HP, floor);
-        entity->attack = get_scaled_value(BASE_MONSTER_ATTACK, floor);
-        entity->defense = get_scaled_value(BASE_MONSTER_DEFENSE, floor);
-        break;
+        damage = 1;
     }
 
-    entity->max_hp = entity->hp;
+    return damage;
+}
+
+static int add_trophy_to_backpack(Player* player)
+{
+    if (player == NULL)
+    {
+        return 0;
+    }
+
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->backpack.slots[i] == ID_EMPTY)
+        {
+            player->backpack.slots[i] = MONSTER_TROPHY_ITEM;
+            update_backpack(&player->backpack);
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+static void apply_damage(
+    int* defender_hp,
+    int attack,
+    int defense)
+{
+    if (defender_hp == NULL)
+    {
+        return;
+    }
+
+    int damage = calculate_damage(attack, defense);
+
+    *defender_hp -= damage;
+
+    if (*defender_hp < 0)
+    {
+        *defender_hp = 0;
+    }
+}
+
+int fight_monster(Player* player, Entity* monster, char* last_event)
+{
+    if (player == NULL || monster == NULL ||
+        last_event == NULL || !monster->is_alive)
+    {
+        return 0;
+    }
+
+    /* Игрок атакует монстра */
+    apply_damage(
+        &monster->hp,
+        player->attack,
+        monster->defense);
+
+    if (monster->hp <= 0)
+    {
+        monster->is_alive = 0;
+        player->gold += monster->gold_reward;
+
+        if (rand() % 100 < MONSTER_TROPHY_CHANCE)
+        {
+            if (add_trophy_to_backpack(player))
+            {
+                snprintf(
+                    last_event,
+                    128,
+                    "Монстр побеждён! +%d золота, получено железо!",
+                    monster->gold_reward);
+            }
+            else
+            {
+                snprintf(
+                    last_event,
+                    128,
+                    "Монстр побеждён! +%d золота. Рюкзак полон!",
+                    monster->gold_reward);
+            }
+        }
+        else
+        {
+            snprintf(
+                last_event,
+                128,
+                "Монстр побеждён! +%d золота",
+                monster->gold_reward);
+        }
+
+        return 1;
+    }
+
+    /* Монстр атакует игрока */
+    apply_damage(
+        &player->hp,
+        monster->attack,
+        player->defense);
+
+    snprintf(
+        last_event,
+        128,
+        "Монстр атаковал! Ваше HP: %d/%d",
+        player->hp,
+        player->max_hp);
+
+    return 1;
 }
 
 static int is_valid_entity_position(

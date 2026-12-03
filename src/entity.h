@@ -16,6 +16,9 @@
 #define ENTITY_GROWTH_MULTIPLIER 1.2
 #define ENTITY_AREA_DIVISOR 10
 
+#define MONSTER_TROPHY_CHANCE 30
+#define MONSTER_TROPHY_ITEM ID_IRON
+
 typedef enum EntityType
 {
     ENT_TREE,
@@ -40,6 +43,7 @@ typedef struct Entity
     int defense;
 
     int drop_item_id;
+    int gold_reward;
 
     int is_alive;
 } Entity;
@@ -58,7 +62,7 @@ Entity* find_entity_at(
     int entity_count,
     int x,
     int y);
-#endif
+
 
 void gather_resource(
     Player* player,
@@ -66,3 +70,9 @@ void gather_resource(
     char item_names[MAX_ITEMS][MAX_NAME_LEN]);
 
 void use_healing_entity(Player* player, Entity* entity);
+
+int fight_monster(
+    Player* player,
+    Entity* monster,
+    char* last_event);
+#endif

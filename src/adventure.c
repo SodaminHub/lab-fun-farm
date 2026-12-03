@@ -178,10 +178,8 @@ static int process_player_move(
         if (stair_collapsed && !(*emergency_evacuation))
         {
             *emergency_evacuation = 1;
-            player->gold /= 2;
 
             printf("\nЛестница U разрушена! Необходима эвакуация!\n");
-            printf("Потеряна половина золота.\n");
         }
     }
 
@@ -192,12 +190,6 @@ static int process_player_move(
 
     if (player->stamina == 0)
     {
-        if (!(*emergency_evacuation))
-        {
-            player->gold /= 2;
-            printf("Потеряна половина золота.\n");
-        }
-
         printf("\nВы выбились из сил! Необходима эвакуация!\n");
         return 1;
     }
@@ -235,8 +227,12 @@ static TurnResult handle_player_turn(
     if (key == 'q' || key == 'Q' ||
         key == 0x0439 || key == 0x0419)
     {
-        if (map->cells[*player_y][*player_x] == 'D' ||
-            *emergency_evacuation)
+        if (*emergency_evacuation)
+        {
+            return TURN_EVACUATE;
+        }
+
+        if (map->cells[*player_y][*player_x] == 'D')
         {
             return TURN_EXIT;
         }
@@ -287,53 +283,32 @@ static TurnResult handle_player_turn(
     default:
         break;
     }
-
-    printf(
-        "DEBUG: player=(%d, %d), target=(%d, %d)\n",
-        *player_x,
-        *player_y,
-        target_x,
-        target_y);
-    printf(
-        "DEBUG: map cell='%c'\n",
-        map->cells[target_y][target_x]);
-
     Entity* target_entity = find_entity_at(
         entities,
         entity_count,
         target_x,
         target_y);
-    printf(
-    "\nDEBUG: target=(%d, %d), entity=%p\n",
-    target_x,
-    target_y,
-    (void*)target_entity);
-
-    for (int i = 0; i < entity_count; i++)
+   
+    if (target_entity != NULL)
     {
-        if (entities[i].is_alive)
-        {
-            printf(
-                "DEBUG entity: symbol=%c, x=%d, y=%d\n",
-                entities[i].symbol,
-                entities[i].x,
-                entities[i].y);
-        }
-    }
-
-    if (target_entity != NULL) {
         printf("Вы встретили сущность: %c\n", target_entity->symbol);
 
         if (target_entity->type == ENT_TREE ||
-            target_entity->type == ENT_ROCK) {
-
-            if (player->stamina < 2) {
-                printf("Недостаточно выносливости!\n");
-                return TURN_CONTINUE;
+            target_entity->type == ENT_ROCK)
+        {
+            if (player->stamina < 2)
+            {
+                printf("Выносливость закончилась! Эвакуация!\n");
+                return TURN_EVACUATE;
             }
 
             player->stamina -= 2;
             gather_resource(player, target_entity, item_names);
+            if (player->stamina <= 0)
+            {
+                return TURN_EVACUATE;
+            }
+
             snprintf(
                 last_event,
                 128,
@@ -342,11 +317,13 @@ static TurnResult handle_player_turn(
                 target_entity->hp,
                 target_entity->max_hp);
         }
-        else if (target_entity->type == ENT_HEAL) {
+        else if (target_entity->type == ENT_HEAL)
+        {
             *player_y = target_y;
             *player_x = target_x;
 
             use_healing_entity(player, target_entity);
+
             snprintf(
                 last_event,
                 128,
@@ -355,6 +332,22 @@ static TurnResult handle_player_turn(
                 player->max_hp,
                 player->stamina,
                 player->max_stamina);
+        }
+        else if (target_entity->type == ENT_MONSTER)
+        {
+            if (player->stamina < 2)
+            {
+                printf("Выносливость закончилась! Эвакуация!\n");
+                return TURN_EVACUATE;
+            }
+
+            player->stamina -= 2;
+            fight_monster(player, target_entity, last_event);
+
+            if (player->hp <= 0 || player->stamina <= 0)
+            {
+                return TURN_EVACUATE;
+            }
         }
 
         show_adventure_status(
@@ -372,6 +365,7 @@ static TurnResult handle_player_turn(
         return TURN_CONTINUE;
     }
 
+
     if (!control_player(map, player_y, player_x, key))
     {
         printf("Нельзя пройти в этом направлении!\n");
@@ -381,6 +375,11 @@ static TurnResult handle_player_turn(
     if (process_player_move(
         player, map, *player_y, *player_x,
         moves, emergency_evacuation))
+    {
+        return TURN_EVACUATE;
+    }
+
+    if (player->hp <= 0)
     {
         return TURN_EVACUATE;
     }
@@ -456,6 +455,35 @@ static void evacuate_player(Map** map)
     free_map(map);
 }
 
+static void apply_emergency_penalty(
+    Player* player,
+    int* current_day,
+    int* current_hour,
+    char* last_event)
+{
+    if (player == NULL || current_day == NULL ||
+        current_hour == NULL)
+    {
+        return;
+    }
+
+    player->gold /= 2;
+    (*current_day)++;
+    *current_hour = 8;
+
+    printf("\nВы эвакуированы домой!\n");
+    printf("Потеряна половина золота.\n");
+    printf("Наступил новый день. Время: 08:00.\n");
+
+    if (last_event != NULL)
+    {
+        snprintf(
+            last_event,
+            128,
+            "Аварийная эвакуация! Потеряна половина золота.");
+    }
+}
+
 void adventure(
     Player* player,
     int* current_day,
@@ -496,6 +524,7 @@ void adventure(
 
         if (entities == NULL)
         {
+            printf("\nОшибка создания массива сущностей!\n");
             evacuate_player(&map);
             return;
         }
@@ -542,6 +571,13 @@ void adventure(
             {
                 free_entities(&entities);
                 evacuate_player(&map);
+
+                apply_emergency_penalty(
+                    player,
+                    current_day,
+                    current_hour,
+                    last_event);
+
                 return;
             }
 
