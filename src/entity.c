@@ -87,6 +87,11 @@ static void initialize_entity(
         entity->defense = get_scaled_value(BASE_MONSTER_DEFENSE, floor);
         entity->gold_reward = 20 * floor;
         break;
+
+    case ENT_CHEST:
+        entity->symbol = 'C';
+        entity->hp = 1;
+        break;
     }
 
     entity->max_hp = entity->hp;
@@ -176,7 +181,7 @@ Entity* create_entities(
 
 static EntityType get_random_entity_type(void)
 {
-    return (EntityType)(rand() % 4);
+    return (EntityType)(rand() % 5);
 }
 
 static int get_scaled_value(int base_value, int floor)
@@ -245,6 +250,12 @@ static void apply_damage(
         *defender_hp = 0;
     }
 }
+
+static const int rare_items[CHEST_RARE_ITEMS_COUNT] = {
+    ID_CHAINSAW,
+    ID_IRON,
+    ID_SHOVEL
+};
 
 int fight_monster(
     Player* player,
@@ -498,4 +509,100 @@ void use_healing_entity(Player* player, Entity* entity)
         "\nАптечка использована! HP: +%d, stamina: +%d\n",
         player->hp - old_hp,
         player->stamina - old_stamina);
+}
+
+
+int open_treasure_chest(
+    Player* player,
+    Entity* chest,
+    int current_floor,
+    char* last_event,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN])
+{
+    if (player == NULL || chest == NULL ||
+        last_event == NULL || item_names == NULL ||
+        !chest->is_alive || chest->type != ENT_CHEST ||
+        current_floor < 1)
+    {
+        return 0;
+    }
+
+    /* Проверяем, не оказался ли сундук Мимиком */
+    if (rand() % 100 < MIMIC_CHANCE)
+    {
+        int mimic_floor = current_floor + 3;
+
+        initialize_entity(
+            chest,
+            ENT_MONSTER,
+            chest->x,
+            chest->y,
+            mimic_floor);
+
+        snprintf(
+            last_event,
+            128,
+            "Сундук оказался Мимиком! Начинается бой!");
+
+        fight_monster(
+            player,
+            chest,
+            last_event,
+            item_names);
+
+        return 1;
+    }
+
+    /* Игрок нашёл сокровище */
+    player->gold += CHEST_GOLD_REWARD;
+
+    int old_hp = player->hp;
+    player->hp += CHEST_HP_RESTORE;
+
+    if (player->hp > player->max_hp)
+    {
+        player->hp = player->max_hp;
+    }
+
+    /* Ищем свободный слот в рюкзаке */
+    int free_slot = -1;
+
+    for (int i = 0; i < INVENTORY_SIZE; i++)
+    {
+        if (player->backpack.slots[i] == ID_EMPTY)
+        {
+            free_slot = i;
+            break;
+        }
+    }
+
+    if (free_slot != -1)
+    {
+        int random_index = rand() % CHEST_RARE_ITEMS_COUNT;
+        int item_id = rare_items[random_index];
+
+        player->backpack.slots[free_slot] = item_id;
+        update_backpack(&player->backpack);
+
+        snprintf(
+            last_event,
+            128,
+            "Сокровище найдено! +%d золота, %s, HP +%d!",
+            CHEST_GOLD_REWARD,
+            item_names[item_id],
+            player->hp - old_hp);
+    }
+    else
+    {
+        snprintf(
+            last_event,
+            128,
+            "Сокровище найдено! +%d золота, HP +%d. Рюкзак полон!",
+            CHEST_GOLD_REWARD,
+            player->hp - old_hp);
+    }
+
+    chest->is_alive = 0;
+
+    return 1;
 }

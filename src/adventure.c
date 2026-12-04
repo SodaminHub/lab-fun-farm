@@ -47,67 +47,6 @@ static int validate_adventure(
     return 1;
 }
 
-static Map* create_floor(
-    int current_floor,
-    int* player_y,
-    int* player_x)
-{
-    int height = MIN_MAP_SIZE +
-        rand() % (MAX_MAP_SIZE - MIN_MAP_SIZE + 1);
-
-    int width = MIN_MAP_SIZE +
-        rand() % (MAX_MAP_SIZE - MIN_MAP_SIZE + 1);
-
-    Map* map = create_map(width, height);
-
-    if (map == NULL)
-    {
-        printf("Ошибка создания карты!\n");
-        return NULL;
-    }
-
-    map->floor = current_floor;
-
-    int map_created = 0;
-    int stair_y = -1;
-    int stair_x = -1;
-
-    for (int attempt = 0; attempt < 100; attempt++)
-    {
-        generate_map(map);
-
-        *player_y = 1;
-        *player_x = 1;
-
-        map->cells[*player_y][*player_x] = 'D';
-
-        if (!place_stairs_up(map, &stair_y, &stair_x))
-        {
-            continue;
-        }
-
-        if (possible_path(
-            map,
-            *player_y,
-            *player_x,
-            stair_y,
-            stair_x))
-        {
-            map_created = 1;
-            break;
-        }
-    }
-
-    if (!map_created)
-    {
-        printf("Не удалось создать проходимый этаж!\n");
-        free_map(&map);
-        return NULL;
-    }
-
-    return map;
-}
-
 static void show_adventure_status(
     Player* player,
     Map* map,
@@ -206,11 +145,15 @@ static TurnResult handle_player_turn(
     int* emergency_evacuation,
     int day,
     int hour,
+    int current_floor,
     Entity* entities,
     int entity_count,
     char item_names[MAX_ITEMS][MAX_NAME_LEN],
     int* resources_collected,
     int* monsters_defeated,
+    int* chests_opened,
+    int* treasures_found,
+    int* mimics_encountered,
     char* last_event)
 {
     if (player == NULL || map == NULL ||
@@ -221,6 +164,9 @@ static TurnResult handle_player_turn(
         item_names == NULL ||
         resources_collected == NULL ||
         monsters_defeated == NULL ||
+        chests_opened == NULL ||
+        treasures_found == NULL ||
+        mimics_encountered == NULL ||
         last_event == NULL)
     {
         return TURN_EVACUATE;
@@ -389,6 +335,47 @@ static TurnResult handle_player_turn(
             }
         }
 
+        else if (target_entity->type == ENT_CHEST)
+        {
+            if (player->stamina < 2)
+            {
+                printf("Выносливость закончилась! Эвакуация!\n");
+                return TURN_EVACUATE;
+            }
+
+            player->stamina -= 2;
+
+            if (open_treasure_chest(
+    player,
+    target_entity,
+    current_floor,
+    last_event,
+    item_names))
+{
+    (*chests_opened)++;
+
+    if (target_entity->type == ENT_MONSTER)
+    {
+        (*mimics_encountered)++;
+    }
+    else if (!target_entity->is_alive)
+    {
+        (*treasures_found)++;
+    }
+}
+
+            if (target_entity->type == ENT_MONSTER &&
+                !target_entity->is_alive)
+            {
+                (*monsters_defeated)++;
+            }
+
+            if (player->hp <= 0 || player->stamina <= 0)
+            {
+                return TURN_EVACUATE;
+            }
+        }
+
         show_adventure_status(
             player,
             map,
@@ -527,39 +514,6 @@ static void apply_emergency_penalty(
     }
 }
 
-static void write_adventure_diary(
-    int day,
-    int floor,
-    int resources_collected,
-    int monsters_defeated,
-    const char* result)
-{
-    FILE* file = fopen("diary.txt", "a");
-
-    if (file == NULL)
-    {
-        printf("Ошибка открытия дневника!\n");
-        return;
-    }
-
-    fprintf(file, "\n=== ОТЧЁТ О ПРИКЛЮЧЕНИИ ===\n");
-    fprintf(file, "День: %d\n", day);
-    fprintf(file, "Последний этаж: %d\n", floor);
-    fprintf(file, "Добыто ресурсов: %d\n", resources_collected);
-    fprintf(file, "Побеждено монстров: %d\n", monsters_defeated);
-    fprintf(file, "Результат: %s\n", result != NULL ? result : "Неизвестно");
-
-    if (ferror(file))
-    {
-        printf("Ошибка записи в дневник!\n");
-    }
-
-    if (fclose(file) != 0)
-    {
-        printf("Ошибка закрытия файла дневника!\n");
-    }
-}
-
 void adventure(
     Player* player,
     int* current_day,
@@ -579,6 +533,9 @@ void adventure(
     char last_event[128] = "Приключение началось";
     int resources_collected = 0;
     int monsters_defeated = 0;
+    int chests_opened = 0;
+    int treasures_found = 0;
+    int mimics_encountered = 0;
     int expedition_day = *current_day;
 
     Map* map = NULL;
@@ -611,6 +568,9 @@ void adventure(
                 current_floor,
                 resources_collected,
                 monsters_defeated,
+                chests_opened,
+                treasures_found,
+                mimics_encountered,
                 "Ошибка создания сущностей");
 
             evacuate_player(&map);
@@ -637,11 +597,15 @@ void adventure(
                 &emergency_evacuation,
                 *current_day,
                 *current_hour,
+                current_floor,
                 entities,
                 entity_count,
                 item_names,
                 &resources_collected,
                 &monsters_defeated,
+                &chests_opened,
+                &treasures_found,
+                &mimics_encountered,
                 last_event);
 
             if (result == TURN_CONTINUE)
@@ -656,6 +620,9 @@ void adventure(
                     current_floor,
                     resources_collected,
                     monsters_defeated,
+                    chests_opened,
+                    treasures_found,
+                    mimics_encountered,
                     "Обычное возвращение");
                 free_entities(&entities);
                 evacuate_player(&map);
@@ -671,6 +638,9 @@ void adventure(
                     current_floor,
                     resources_collected,
                     monsters_defeated,
+                    chests_opened,
+                    treasures_found,
+                    mimics_encountered,
                     "Аварийная эвакуация");
                 free_entities(&entities);
                 evacuate_player(&map);
@@ -701,6 +671,9 @@ void adventure(
                 current_floor,
                 resources_collected,
                 monsters_defeated,
+                chests_opened,
+                treasures_found,
+                mimics_encountered,
                 "Аварийная эвакуация");
 
             free_entities(&entities);

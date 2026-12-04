@@ -18,13 +18,20 @@
 
 #define MONSTER_TROPHY_CHANCE 30
 
+#define MIMIC_CHANCE 30
+
+#define CHEST_GOLD_REWARD 50
+#define CHEST_HP_RESTORE 25
+#define CHEST_RARE_ITEMS_COUNT 3
+
 
 typedef enum EntityType
 {
     ENT_TREE,
     ENT_ROCK,
     ENT_HEAL,
-    ENT_MONSTER
+    ENT_MONSTER,
+    ENT_CHEST
 } EntityType;
 
 
@@ -74,6 +81,13 @@ void use_healing_entity(Player* player, Entity* entity);
 int fight_monster(
     Player* player,
     Entity* monster,
+    char* last_event,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN]);
+
+int open_treasure_chest(
+    Player* player,
+    Entity* chest,
+    int current_floor,
     char* last_event,
     char item_names[MAX_ITEMS][MAX_NAME_LEN]);
 #endif

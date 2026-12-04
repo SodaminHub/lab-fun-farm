@@ -205,3 +205,43 @@ int save_player_diary(
     fclose(file);
     return 1;
 }
+
+void write_adventure_diary(
+    int day,
+    int floor,
+    int resources_collected,
+    int monsters_defeated,
+    int chests_opened,
+    int treasures_found,
+    int mimics_encountered,
+    const char* result)
+{
+    FILE* file = fopen("diary.txt", "a");
+
+    if (file == NULL)
+    {
+        printf("Ошибка открытия дневника!\n");
+        return;
+    }
+
+    fprintf(file, "\n=== ОТЧЁТ О ПРИКЛЮЧЕНИИ ===\n");
+    fprintf(file, "День: %d\n", day);
+    fprintf(file, "Последний этаж: %d\n", floor);
+    fprintf(file, "Добыто ресурсов: %d\n", resources_collected);
+    fprintf(file, "Побеждено монстров: %d\n", monsters_defeated);
+    fprintf(file, "Открыто сундуков: %d\n", chests_opened);
+    fprintf(file, "Найдено сокровищ: %d\n", treasures_found);
+    fprintf(file, "Встречено мимиков: %d\n", mimics_encountered);
+    fprintf(file, "Результат: %s\n",
+        result != NULL ? result : "Неизвестно");
+
+    if (ferror(file))
+    {
+        printf("Ошибка записи в дневник!\n");
+    }
+
+    if (fclose(file) != 0)
+    {
+        printf("Ошибка закрытия файла дневника!\n");
+    }
+}

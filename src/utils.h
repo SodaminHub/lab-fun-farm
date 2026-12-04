@@ -17,4 +17,13 @@ int save_player_diary(
     int day,
     int hour,
     const char catalog[MAX_ITEMS][MAX_NAME_LEN]);
+void write_adventure_diary(
+    int day,
+    int floor,
+    int resources_collected,
+    int monsters_defeated,
+    int chests_opened,
+    int treasures_found,
+    int mimics_encountered,
+    const char* result);
 #endif

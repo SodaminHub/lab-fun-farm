@@ -436,3 +436,69 @@ int collapse_floor(Map* map, int player_y, int player_x)
 
     return stair_collapsed;
 }
+
+Map* create_floor(
+    int current_floor,
+    int* player_y,
+    int* player_x)
+{
+    if (player_y == NULL || player_x == NULL)
+    {
+        return NULL;
+    }
+
+    int height = MIN_MAP_SIZE +
+        rand() % (MAX_MAP_SIZE - MIN_MAP_SIZE + 1);
+
+    int width = MIN_MAP_SIZE +
+        rand() % (MAX_MAP_SIZE - MIN_MAP_SIZE + 1);
+
+    Map* map = create_map(width, height);
+
+    if (map == NULL)
+    {
+        printf("Ошибка создания карты!\n");
+        return NULL;
+    }
+
+    map->floor = current_floor;
+
+    int map_created = 0;
+    int stair_y = -1;
+    int stair_x = -1;
+
+    for (int attempt = 0; attempt < 100; attempt++)
+    {
+        generate_map(map);
+
+        *player_y = 1;
+        *player_x = 1;
+
+        map->cells[*player_y][*player_x] = 'D';
+
+        if (!place_stairs_up(map, &stair_y, &stair_x))
+        {
+            continue;
+        }
+
+        if (possible_path(
+            map,
+            *player_y,
+            *player_x,
+            stair_y,
+            stair_x))
+        {
+            map_created = 1;
+            break;
+        }
+    }
+
+    if (!map_created)
+    {
+        printf("Не удалось создать проходимый этаж!\n");
+        free_map(&map);
+        return NULL;
+    }
+
+    return map;
+}
