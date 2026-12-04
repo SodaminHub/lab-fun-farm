@@ -17,7 +17,7 @@
 #define ENTITY_AREA_DIVISOR 10
 
 #define MONSTER_TROPHY_CHANCE 30
-#define MONSTER_TROPHY_ITEM ID_IRON
+
 
 typedef enum EntityType
 {
@@ -74,5 +74,6 @@ void use_healing_entity(Player* player, Entity* entity);
 int fight_monster(
     Player* player,
     Entity* monster,
-    char* last_event);
+    char* last_event,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN]);
 #endif

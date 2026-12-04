@@ -49,6 +49,11 @@ void load_item_catalog(char catalog[MAX_ITEMS][MAX_NAME_LEN], const char* filena
         return;
     }
 
+    for (int i = 0; i < MAX_ITEMS; i++)
+    {
+        strcpy_s(catalog[i], MAX_NAME_LEN, "Неизвестный предмет");
+    }
+
     FILE* file = fopen(filename, "r");
 
     if (file != NULL)
@@ -56,7 +61,7 @@ void load_item_catalog(char catalog[MAX_ITEMS][MAX_NAME_LEN], const char* filena
         int temp_id;
         char temp_name[MAX_NAME_LEN];
 
-        while (fscanf_s(file, "%d %31s",
+        while (fscanf_s(file, "%d %63s",
             &temp_id, temp_name, (unsigned)_countof(temp_name)) == 2)
         {
             if (temp_id >= 0 && temp_id < MAX_ITEMS)
@@ -83,6 +88,7 @@ void load_item_catalog(char catalog[MAX_ITEMS][MAX_NAME_LEN], const char* filena
         strcpy_s(catalog[ID_CHAINSAW], MAX_NAME_LEN, "Бензопила");
     }
 }
+
 int value_inventory(const int* inv, const char catalog[MAX_ITEMS][MAX_NAME_LEN])
 {
     if (inv == NULL || catalog == NULL) {

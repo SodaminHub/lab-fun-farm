@@ -2,7 +2,7 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
-#define MAX_NAME_LEN 32
+#define MAX_NAME_LEN 64
 #define INVENTORY_SIZE 10
 
 #define MAX_ITEMS 10

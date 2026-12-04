@@ -209,8 +209,24 @@ static TurnResult handle_player_turn(
     Entity* entities,
     int entity_count,
     char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int* resources_collected,
+    int* monsters_defeated,
     char* last_event)
 {
+    if (player == NULL || map == NULL ||
+        player_y == NULL || player_x == NULL ||
+        moves == NULL || emergency_evacuation == NULL ||
+        (entity_count > 0 && entities == NULL) ||
+        entity_count < 0 ||
+        item_names == NULL ||
+        resources_collected == NULL ||
+        monsters_defeated == NULL ||
+        last_event == NULL)
+    {
+        return TURN_EVACUATE;
+    }
+    
+
     int key;
 
     if (*emergency_evacuation)
@@ -281,9 +297,9 @@ static TurnResult handle_player_turn(
         break;
 
     default:
-        break;
+        return TURN_CONTINUE;
     }
-    Entity* target_entity = find_entity_at(
+        Entity* target_entity = find_entity_at(
         entities,
         entity_count,
         target_x,
@@ -304,18 +320,33 @@ static TurnResult handle_player_turn(
 
             player->stamina -= 2;
             gather_resource(player, target_entity, item_names);
+            if (!target_entity->is_alive)
+            {
+                (*resources_collected)++;
+            }
             if (player->stamina <= 0)
             {
                 return TURN_EVACUATE;
             }
 
-            snprintf(
-                last_event,
-                128,
-                "%s: прочность %d/%d",
-                target_entity->type == ENT_TREE ? "Добыча дерева" : "Добыча камня",
-                target_entity->hp,
-                target_entity->max_hp);
+            if (!target_entity->is_alive)
+            {
+                snprintf(
+                    last_event,
+                    128,
+                    "%s уничтожено! Ресурс добыт.",
+                    target_entity->type == ENT_TREE ? "Дерево" : "Камень");
+            }
+            else
+            {
+                snprintf(
+                    last_event,
+                    128,
+                    "%s: прочность %d/%d",
+                    target_entity->type == ENT_TREE ? "Дерево" : "Камень",
+                    target_entity->hp,
+                    target_entity->max_hp);
+            }
         }
         else if (target_entity->type == ENT_HEAL)
         {
@@ -342,7 +373,15 @@ static TurnResult handle_player_turn(
             }
 
             player->stamina -= 2;
-            fight_monster(player, target_entity, last_event);
+            fight_monster(
+                player,
+                target_entity,
+                last_event,
+                item_names);
+            if (!target_entity->is_alive)
+            {
+                (*monsters_defeated)++;
+            }
 
             if (player->hp <= 0 || player->stamina <= 0)
             {
@@ -405,40 +444,44 @@ static int finish_floor(
     int* current_hour,
     int* current_floor)
 {
-    player->stamina -= 5;
-
-    (*current_hour)++;
-
-    if (*current_hour >= 24)
+    if (player == NULL || current_day == NULL ||
+        current_hour == NULL || current_floor == NULL)
     {
-        (*current_day)++;
-        *current_hour = 0;
+        return 0;
     }
 
-    int evacuation_needed = 0;
+    int next_hour = *current_hour + 1;
+    int crossed_midnight = 0;
 
-    if (*current_hour >= 2 && *current_hour < 8)
+    if (next_hour >= 24)
+    {
+        next_hour = 0;
+        crossed_midnight = 1;
+    }
+
+    if (next_hour >= 2 && next_hour < 8)
     {
         printf("\nНаступило время эвакуации!\n");
-        evacuation_needed = 1;
+        printf("Необходима эвакуация!\n");
+        return 0;
     }
+
+    player->stamina -= 5;
 
     if (player->stamina <= 0)
     {
         player->stamina = 0;
         printf("\nВы выбились из сил!\n");
-        evacuation_needed = 1;
-    }
-
-    if (evacuation_needed)
-    {
-        player->gold /= 2;
-
-        printf("Потеряна половина золота.\n");
         printf("Необходима эвакуация!\n");
-
         return 0;
     }
+
+    if (crossed_midnight)
+    {
+        (*current_day)++;
+    }
+
+    *current_hour = next_hour;
 
     player->gold += BASE_REWARD * (*current_floor);
 
@@ -484,6 +527,39 @@ static void apply_emergency_penalty(
     }
 }
 
+static void write_adventure_diary(
+    int day,
+    int floor,
+    int resources_collected,
+    int monsters_defeated,
+    const char* result)
+{
+    FILE* file = fopen("diary.txt", "a");
+
+    if (file == NULL)
+    {
+        printf("Ошибка открытия дневника!\n");
+        return;
+    }
+
+    fprintf(file, "\n=== ОТЧЁТ О ПРИКЛЮЧЕНИИ ===\n");
+    fprintf(file, "День: %d\n", day);
+    fprintf(file, "Последний этаж: %d\n", floor);
+    fprintf(file, "Добыто ресурсов: %d\n", resources_collected);
+    fprintf(file, "Побеждено монстров: %d\n", monsters_defeated);
+    fprintf(file, "Результат: %s\n", result != NULL ? result : "Неизвестно");
+
+    if (ferror(file))
+    {
+        printf("Ошибка записи в дневник!\n");
+    }
+
+    if (fclose(file) != 0)
+    {
+        printf("Ошибка закрытия файла дневника!\n");
+    }
+}
+
 void adventure(
     Player* player,
     int* current_day,
@@ -501,6 +577,9 @@ void adventure(
     int player_x = 1;
     int current_floor = 1;
     char last_event[128] = "Приключение началось";
+    int resources_collected = 0;
+    int monsters_defeated = 0;
+    int expedition_day = *current_day;
 
     Map* map = NULL;
 
@@ -510,6 +589,7 @@ void adventure(
 
         if (map == NULL)
         {
+            printf("\nНе удалось создать этаж!\n");
             return;
         }
 
@@ -525,6 +605,14 @@ void adventure(
         if (entities == NULL)
         {
             printf("\nОшибка создания массива сущностей!\n");
+
+            write_adventure_diary(
+                expedition_day,
+                current_floor,
+                resources_collected,
+                monsters_defeated,
+                "Ошибка создания сущностей");
+
             evacuate_player(&map);
             return;
         }
@@ -552,6 +640,8 @@ void adventure(
                 entities,
                 entity_count,
                 item_names,
+                &resources_collected,
+                &monsters_defeated,
                 last_event);
 
             if (result == TURN_CONTINUE)
@@ -561,14 +651,27 @@ void adventure(
 
             if (result == TURN_EXIT)
             {
+                write_adventure_diary(
+                    expedition_day,
+                    current_floor,
+                    resources_collected,
+                    monsters_defeated,
+                    "Обычное возвращение");
                 free_entities(&entities);
                 evacuate_player(&map);
                 printf("\nВы вернулись домой!\n");
+                
                 return;
             }
 
             if (result == TURN_EVACUATE)
             {
+                write_adventure_diary(
+                    expedition_day,
+                    current_floor,
+                    resources_collected,
+                    monsters_defeated,
+                    "Аварийная эвакуация");
                 free_entities(&entities);
                 evacuate_player(&map);
 
@@ -593,8 +696,22 @@ void adventure(
             current_hour,
             &current_floor))
         {
+            write_adventure_diary(
+                expedition_day,
+                current_floor,
+                resources_collected,
+                monsters_defeated,
+                "Аварийная эвакуация");
+
             free_entities(&entities);
             evacuate_player(&map);
+
+            apply_emergency_penalty(
+                player,
+                current_day,
+                current_hour,
+                last_event);
+
             return;
         }
 

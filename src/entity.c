@@ -214,9 +214,12 @@ static int add_trophy_to_backpack(Player* player)
     {
         if (player->backpack.slots[i] == ID_EMPTY)
         {
-            player->backpack.slots[i] = MONSTER_TROPHY_ITEM;
+            int random_item = 1 + rand() % (MAX_ITEMS - 1);
+
+            player->backpack.slots[i] = random_item;
+
             update_backpack(&player->backpack);
-            return 1;
+            return random_item;
         }
     }
 
@@ -243,10 +246,15 @@ static void apply_damage(
     }
 }
 
-int fight_monster(Player* player, Entity* monster, char* last_event)
+int fight_monster(
+    Player* player,
+    Entity* monster,
+    char* last_event,
+    char item_names[MAX_ITEMS][MAX_NAME_LEN])
 {
     if (player == NULL || monster == NULL ||
-        last_event == NULL || !monster->is_alive)
+        last_event == NULL || item_names == NULL ||
+        !monster->is_alive)
     {
         return 0;
     }
@@ -264,13 +272,16 @@ int fight_monster(Player* player, Entity* monster, char* last_event)
 
         if (rand() % 100 < MONSTER_TROPHY_CHANCE)
         {
-            if (add_trophy_to_backpack(player))
+            int trophy_id = add_trophy_to_backpack(player);
+
+            if (trophy_id > ID_EMPTY && trophy_id < MAX_ITEMS)
             {
                 snprintf(
                     last_event,
                     128,
-                    "Монстр побеждён! +%d золота, получено железо!",
-                    monster->gold_reward);
+                    "Монстр побеждён! +%d золота, получено: %s!",
+                    monster->gold_reward,
+                    item_names[trophy_id]);
             }
             else
             {
@@ -286,7 +297,7 @@ int fight_monster(Player* player, Entity* monster, char* last_event)
             snprintf(
                 last_event,
                 128,
-                "Монстр побеждён! +%d золота",
+                "Монстр побеждён! +%d золота. Трофей не выпал.",
                 monster->gold_reward);
         }
 
