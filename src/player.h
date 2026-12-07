@@ -38,6 +38,24 @@ typedef struct Backpack {
     LoadState load_state;
 } Backpack;
 
+typedef struct Stats {
+    int total_steps;
+
+    int trees_collected;
+    int rocks_collected;
+    int healing_items_collected;
+
+    int monsters_defeated;
+
+    int max_floor;
+
+    int max_damage_dealt;
+    int max_damage_received;
+
+    double fastest_floor_time;
+    double total_play_time;
+} Stats;
+
 #define BASE_HEALTH 100
 #define BASE_STAMINA 50
 #define BASE_GOLD 100
@@ -62,6 +80,8 @@ typedef struct Player {
     int y;
 
     Backpack backpack;
+
+    Stats stats;
 } Player;
 
 Player* create_player(void);
@@ -70,6 +90,7 @@ void show_player(const Player* player);
 
 int get_item_weight(int item_id);
 void update_backpack(Backpack* backpack);
+void show_stats(const Player* player);
 
 #endif
 

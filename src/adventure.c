@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <conio.h>
+#include <time.h>
 
 typedef enum
 {
@@ -269,6 +270,15 @@ static TurnResult handle_player_turn(
             if (!target_entity->is_alive)
             {
                 (*resources_collected)++;
+
+                if (target_entity->type == ENT_TREE)
+                {
+                    player->stats.trees_collected++;
+                }
+                else if (target_entity->type == ENT_ROCK)
+                {
+                    player->stats.rocks_collected++;
+                }
             }
             if (player->stamina <= 0)
             {
@@ -299,7 +309,10 @@ static TurnResult handle_player_turn(
             *player_y = target_y;
             *player_x = target_x;
 
+            player->stats.total_steps++;
+
             use_healing_entity(player, target_entity);
+            player->stats.healing_items_collected++;
 
             snprintf(
                 last_event,
@@ -327,6 +340,7 @@ static TurnResult handle_player_turn(
             if (!target_entity->is_alive)
             {
                 (*monsters_defeated)++;
+                player->stats.monsters_defeated++;
             }
 
             if (player->hp <= 0 || player->stamina <= 0)
@@ -364,10 +378,10 @@ static TurnResult handle_player_turn(
     }
 }
 
-            if (target_entity->type == ENT_MONSTER &&
-                !target_entity->is_alive)
+            if (target_entity->type == ENT_MONSTER && !target_entity->is_alive)
             {
                 (*monsters_defeated)++;
+                player->stats.monsters_defeated++;
             }
 
             if (player->hp <= 0 || player->stamina <= 0)
@@ -397,6 +411,8 @@ static TurnResult handle_player_turn(
         printf("Нельзя пройти в этом направлении!\n");
         return TURN_CONTINUE;
     }
+
+    player->stats.total_steps++;
 
     if (process_player_move(
         player, map, *player_y, *player_x,
@@ -475,7 +491,10 @@ static int finish_floor(
     printf("\nНаграда за этаж: %d золота!\n",
         BASE_REWARD * (*current_floor));
 
-    (*current_floor)++;
+    if (*current_floor - 1 > player->stats.max_floor)
+    {
+        player->stats.max_floor = *current_floor - 1;
+    }
 
     return 1;
 }
@@ -542,6 +561,7 @@ void adventure(
 
     while (1)
     {
+        time_t floor_start_time = time(NULL);
         map = create_floor(current_floor, &player_y, &player_x);
 
         if (map == NULL)
@@ -686,6 +706,14 @@ void adventure(
                 last_event);
 
             return;
+        }
+
+        double floor_time = difftime(time(NULL), floor_start_time);
+
+        if (player->stats.fastest_floor_time == 0 ||
+            floor_time < player->stats.fastest_floor_time)
+        {
+            player->stats.fastest_floor_time = floor_time;
         }
 
         free_entities(&entities);

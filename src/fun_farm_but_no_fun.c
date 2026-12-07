@@ -10,6 +10,7 @@
 #include "map.h"
 #include "utils.h"
 #include "adventure.h"
+#include "save.h"
 
 #define DAY_HOURS 24
 
@@ -25,6 +26,7 @@ int main()
 	int current_day = 1;
 	int current_hour = 8;
 	Player* player = NULL;
+	time_t player_session_start = time(NULL);
 	int userAction;
 
 	printf("Добро пожаловать!\n");
@@ -53,16 +55,25 @@ int main()
 		printf("11. Оценка рюкзака у скупщика\n");
 		printf("12. Отправиться в приключение\n");
 		printf("13. Купить подсумок (+%d к вместимости, цена %d золота)\n", POUCH_CAPACITY_BONUS, POUCH_PRICE);
+		printf("14. [S] Сохранить персонажа\n");
+		printf("15. [L] Загрузить персонажа\n");
+		printf("16. [P] Показать статистику\n");
 		if (!safe_scan("%d", &userAction)) { // Главное меню защищено от ввода букв
 			continue;
 		}
-		if (player == NULL && userAction >= 3 && userAction <= 13) {
+		if (player == NULL && userAction >= 2 && userAction <= 13) {
 			printf("Сначала создайте персонажа!\n");
 			continue;
 		}
 
 		switch (userAction) {
 		case 0:
+			if (player != NULL)
+			{
+				player->stats.total_play_time +=
+					difftime(time(NULL), player_session_start);
+			}
+
 			printf("Выход из игры. Возвращайтесь ещё!\n");
 			free_player(&player);
 			return 0;
@@ -84,6 +95,9 @@ int main()
 					break;
 				}
 
+				player->stats.total_play_time +=
+					difftime(time(NULL), player_session_start);
+
 				free_player(&player);
 			}
 
@@ -91,6 +105,9 @@ int main()
 
 			if (player == NULL) {
 				printf("Не удалось создать персонажа.\n");
+			}
+			else {
+				player_session_start = time(NULL);
 			}
 
 			break;
@@ -434,6 +451,56 @@ int main()
 			printf("Вы купили подсумок! Вместимость рюкзака: %d\n",
 				player->backpack.max_capacity);
 			printf("Осталось золота: %d\n", player->gold);
+			break;
+
+		case 14:
+			if (player != NULL)
+			{
+				player->stats.total_play_time +=
+					difftime(time(NULL), player_session_start);
+
+				player_session_start = time(NULL);
+			}
+
+			save_player(player, current_day, current_hour, "save.txt");
+			break;
+
+		case 15: {
+			double session_time = 0;
+
+			if (player != NULL)
+			{
+				session_time = difftime(time(NULL), player_session_start);
+
+				player->stats.total_play_time += session_time;
+			}
+
+			int loaded = load_player(
+				&player,
+				&current_day,
+				&current_hour,
+				"save.txt"
+			);
+
+			if (loaded && player != NULL)
+			{
+				player->stats.total_play_time += session_time;
+			}
+
+			player_session_start = time(NULL);
+			break;
+		}
+
+		case 16:
+			if (player != NULL)
+			{
+				player->stats.total_play_time +=
+					difftime(time(NULL), player_session_start);
+
+				player_session_start = time(NULL);
+			}
+
+			show_stats(player);
 			break;
 
 		default:

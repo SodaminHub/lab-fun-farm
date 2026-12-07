@@ -270,11 +270,20 @@ int fight_monster(
         return 0;
     }
 
+    int monster_hp_before = monster->hp;
+
     /* Игрок атакует монстра */
     apply_damage(
         &monster->hp,
         player->attack,
         monster->defense);
+
+    int damage_dealt = monster_hp_before - monster->hp;
+
+    if (damage_dealt > player->stats.max_damage_dealt)
+    {
+        player->stats.max_damage_dealt = damage_dealt;
+    }
 
     if (monster->hp <= 0)
     {
@@ -315,11 +324,20 @@ int fight_monster(
         return 1;
     }
 
+    int player_hp_before = player->hp;
+
     /* Монстр атакует игрока */
     apply_damage(
         &player->hp,
         monster->attack,
         player->defense);
+
+    int damage_received = player_hp_before - player->hp;
+
+    if (damage_received > player->stats.max_damage_received)
+    {
+        player->stats.max_damage_received = damage_received;
+    }
 
     snprintf(
         last_event,

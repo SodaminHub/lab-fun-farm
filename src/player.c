@@ -43,14 +43,41 @@ Player* create_player(void)
     return player;
 }
 
+void show_stats(const Player* player)
+{
+    if (player == NULL)
+    {
+        printf("Игрок ещё не создан!\n");
+        return;
+    }
+
+    const Stats* stats = &player->stats;
+
+    printf("\n========== СТАТИСТИКА ФЕРМЕРА ==========\n");
+    printf("Имя: %s\n", player->name);
+    printf("Всего шагов: %d\n", stats->total_steps);
+    printf("Добыто деревьев: %d\n", stats->trees_collected);
+    printf("Добыто камней: %d\n", stats->rocks_collected);
+    printf("Собрано аптечек: %d\n", stats->healing_items_collected);
+    printf("Побеждено монстров: %d\n", stats->monsters_defeated);
+    printf("Максимальный этаж: %d\n", stats->max_floor);
+    printf("Максимальный нанесённый урон: %d\n", stats->max_damage_dealt);
+    printf("Максимальный полученный урон: %d\n", stats->max_damage_received);
+    printf("Рекорд скорости этажа: %.0f сек.\n", stats->fastest_floor_time);
+    printf("Общее время игры: %.0f сек.\n", stats->total_play_time);
+    printf("========================================\n");
+}
+
 void free_player(Player** player)
 {
     if (player == NULL || *player == NULL)
     {
         return;
     }
-
-    printf("Память игрока освобождена. Адрес: %p\n", (void*)*player);
+    
+    printf("\nИтоговая статистика персонажа:\n");
+    show_stats(*player);
+    printf("Память структуры по адресу %p освобождена\n", (void*)*player);
 
     free(*player);
     *player = NULL;
