@@ -17,7 +17,7 @@
 	
 
 	
-int main()
+int main(int argc, char* argv[])
 {
 	SetConsoleOutputCP(CP_UTF8);
 	SetConsoleCP(CP_UTF8);
@@ -28,6 +28,21 @@ int main()
 	Player* player = NULL;
 	time_t player_session_start = time(NULL);
 	int userAction;
+
+
+	if (argc > 1)
+	{
+		if (load_player(
+			&player,
+			&current_day,
+			&current_hour,
+			argv[1]
+		))
+		{
+			player_session_start = time(NULL);
+			printf("Персонаж загружен из файла: %s\n", argv[1]);
+		}
+	}
 
 	printf("Добро пожаловать!\n");
 

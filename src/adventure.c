@@ -251,10 +251,12 @@ static TurnResult handle_player_turn(
         entity_count,
         target_x,
         target_y);
-   
+
     if (target_entity != NULL)
     {
-        printf("Вы встретили сущность: %c\n", target_entity->symbol);
+      player->stats.total_steps++;
+
+      printf("Вы встретили сущность: %c\n", target_entity->symbol);
 
         if (target_entity->type == ENT_TREE ||
             target_entity->type == ENT_ROCK)
@@ -309,10 +311,15 @@ static TurnResult handle_player_turn(
             *player_y = target_y;
             *player_x = target_x;
 
-            player->stats.total_steps++;
+            if (target_entity->is_alive)
+            {
+                use_healing_entity(player, target_entity);
 
-            use_healing_entity(player, target_entity);
-            player->stats.healing_items_collected++;
+                if (!target_entity->is_alive)
+                {
+                    player->stats.healing_items_collected++;
+                }
+            }
 
             snprintf(
                 last_event,
@@ -706,6 +713,11 @@ void adventure(
                 last_event);
 
             return;
+        }
+
+        if (current_floor > player->stats.max_floor)
+        {
+            player->stats.max_floor = current_floor;
         }
 
         double floor_time = difftime(time(NULL), floor_start_time);
