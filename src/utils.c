@@ -95,7 +95,7 @@ int value_inventory(const int* inv, const char catalog[MAX_ITEMS][MAX_NAME_LEN])
         return 0;
     }
 
-    FILE* f_out = fopen("output.txt", "w");
+    FILE* f_out = fopen("data/output.txt", "w");
     if (f_out == NULL) {
         return 0;
     }
@@ -117,7 +117,7 @@ int value_inventory(const int* inv, const char catalog[MAX_ITEMS][MAX_NAME_LEN])
         int item_price = 0;
 
         if (current_id != ID_EMPTY) {
-            FILE* f_in = fopen("input.txt", "r");
+            FILE* f_in = fopen("data/input.txt", "r");
 
             if (f_in != NULL) {
                 char p_name[MAX_NAME_LEN];
@@ -173,7 +173,7 @@ int save_player_diary(
         return 0;
     }
 
-    FILE* file = fopen("diary.txt", "a");
+    FILE* file = fopen("data/diary.txt", "a");
 
     if (file == NULL) {
         return 0;
@@ -216,7 +216,7 @@ void write_adventure_diary(
     int mimics_encountered,
     const char* result)
 {
-    FILE* file = fopen("diary.txt", "a");
+    FILE* file = fopen("data/diary.txt", "a");
 
     if (file == NULL)
     {

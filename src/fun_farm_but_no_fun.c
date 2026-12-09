@@ -29,25 +29,27 @@ int main(int argc, char* argv[])
 	time_t player_session_start = time(NULL);
 	int userAction;
 
-
 	if (argc > 1)
 	{
+		char save_path[256];
+		sprintf_s(save_path, sizeof(save_path), "data/%s", argv[1]);
+
 		if (load_player(
 			&player,
 			&current_day,
 			&current_hour,
-			argv[1]
+			save_path
 		))
 		{
 			player_session_start = time(NULL);
-			printf("Персонаж загружен из файла: %s\n", argv[1]);
+			printf("Персонаж загружен из файла: %s\n", save_path);
 		}
 	}
 
 	printf("Добро пожаловать!\n");
 
 	char item_names[MAX_ITEMS][MAX_NAME_LEN];
-	load_item_catalog(item_names, "items.txt");
+	load_item_catalog(item_names, "data/items.txt");
 
 	while (1) {
 		if (player != NULL) {
@@ -428,7 +430,7 @@ int main(int argc, char* argv[])
 			if (value_inventory(player->backpack.slots, item_names)) {
 				printf("\nВедомость успешно сохранена в файл output.txt!\n");
 
-				FILE* f_out_read = fopen("output.txt", "r");
+				FILE* f_out_read = fopen("data/output.txt", "r");
 				if (f_out_read != NULL) {
 					char line[128];
 					printf("\n--- СОДЕРЖИМОЕ ФАЙЛА OUTPUT.TXT ---\n");
@@ -477,7 +479,7 @@ int main(int argc, char* argv[])
 				player_session_start = time(NULL);
 			}
 
-			save_player(player, current_day, current_hour, "save.txt");
+			save_player(player, current_day, current_hour, "data/save.txt");
 			break;
 
 		case 15: {
@@ -494,7 +496,7 @@ int main(int argc, char* argv[])
 				&player,
 				&current_day,
 				&current_hour,
-				"save.txt"
+				"data/save.txt"
 			);
 
 			if (loaded && player != NULL)
