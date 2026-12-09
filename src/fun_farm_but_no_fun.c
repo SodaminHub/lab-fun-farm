@@ -29,6 +29,7 @@ int main(int argc, char* argv[])
 	const char* load_filename = NULL;
 	unsigned int seed_value = 0;
 	int seed_provided = 0;
+	int godmode = 0;
 
 	// Разбираем аргументы командной строки.
 	for (int i = 1; i < argc; i++)
@@ -67,6 +68,10 @@ int main(int argc, char* argv[])
 
 			seed_value = (unsigned int)parsed_seed;
 			seed_provided = 1;
+		}
+		else if (strcmp(argv[i], "--godmode") == 0)
+		{
+			godmode = 1;
 		}
 		else
 		{
@@ -519,7 +524,7 @@ int main(int argc, char* argv[])
 		}
 
 		case 12:
-			adventure(player, &current_day, &current_hour, item_names);
+			adventure(player, &current_day, &current_hour, item_names, godmode);
 			break;
 
 		case 13:
@@ -539,6 +544,12 @@ int main(int argc, char* argv[])
 			break;
 
 		case 14:
+			if (godmode)
+			{
+				printf("Сохранение недоступно в режиме GODMODE!\n");
+				break;
+			}
+
 			if (player != NULL)
 			{
 				player->stats.total_play_time +=

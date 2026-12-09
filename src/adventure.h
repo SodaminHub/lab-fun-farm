@@ -7,6 +7,7 @@ void adventure(
     Player* player,
     int* current_day,
     int* current_hour,
-    char item_names[MAX_ITEMS][MAX_NAME_LEN]);
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int godmode);
 
 #endif

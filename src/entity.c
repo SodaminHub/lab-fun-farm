@@ -261,7 +261,8 @@ int fight_monster(
     Player* player,
     Entity* monster,
     char* last_event,
-    char item_names[MAX_ITEMS][MAX_NAME_LEN])
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int godmode)
 {
     if (player == NULL || monster == NULL ||
         last_event == NULL || item_names == NULL ||
@@ -327,10 +328,13 @@ int fight_monster(
     int player_hp_before = player->hp;
 
     /* Монстр атакует игрока */
-    apply_damage(
-        &player->hp,
-        monster->attack,
-        player->defense);
+    if (!godmode)
+    {
+        apply_damage(
+            &player->hp,
+            monster->attack,
+            player->defense);
+    }
 
     int damage_received = player_hp_before - player->hp;
 
@@ -535,7 +539,8 @@ int open_treasure_chest(
     Entity* chest,
     int current_floor,
     char* last_event,
-    char item_names[MAX_ITEMS][MAX_NAME_LEN])
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int godmode)
 {
     if (player == NULL || chest == NULL ||
         last_event == NULL || item_names == NULL ||
@@ -566,7 +571,8 @@ int open_treasure_chest(
             player,
             chest,
             last_event,
-            item_names);
+            item_names,
+            godmode);
 
         return 1;
     }

@@ -82,12 +82,14 @@ int fight_monster(
     Player* player,
     Entity* monster,
     char* last_event,
-    char item_names[MAX_ITEMS][MAX_NAME_LEN]);
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int godmode);
 
 int open_treasure_chest(
     Player* player,
     Entity* chest,
     int current_floor,
     char* last_event,
-    char item_names[MAX_ITEMS][MAX_NAME_LEN]);
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int godmode);
 #endif

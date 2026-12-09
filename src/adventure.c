@@ -101,14 +101,18 @@ static int process_player_move(
     int player_y,
     int player_x,
     int* moves,
-    int* emergency_evacuation)
+    int* emergency_evacuation,
+    int godmode)
 {
     (*moves)++;
 
     int stamina_cost =
         player->backpack.load_state == OVERLOADED ? 3 : 1;
 
-    player->stamina -= stamina_cost;
+    if (!godmode)
+    {
+        player->stamina -= stamina_cost;
+    }
 
     if (*moves % 5 == 0)
     {
@@ -128,7 +132,7 @@ static int process_player_move(
         player->stamina = 0;
     }
 
-    if (player->stamina == 0)
+    if (!godmode && player->stamina == 0)
     {
         printf("\nВы выбились из сил! Необходима эвакуация!\n");
         return 1;
@@ -155,7 +159,8 @@ static TurnResult handle_player_turn(
     int* chests_opened,
     int* treasures_found,
     int* mimics_encountered,
-    char* last_event)
+    char* last_event,
+    int godmode)
 {
     if (player == NULL || map == NULL ||
         player_y == NULL || player_x == NULL ||
@@ -261,13 +266,16 @@ static TurnResult handle_player_turn(
         if (target_entity->type == ENT_TREE ||
             target_entity->type == ENT_ROCK)
         {
-            if (player->stamina < 2)
+            if (!godmode && player->stamina < 2)
             {
                 printf("Выносливость закончилась! Эвакуация!\n");
                 return TURN_EVACUATE;
             }
 
-            player->stamina -= 2;
+            if (!godmode)
+            {
+                player->stamina -= 2;
+            }
             gather_resource(player, target_entity, item_names);
             if (!target_entity->is_alive)
             {
@@ -332,25 +340,29 @@ static TurnResult handle_player_turn(
         }
         else if (target_entity->type == ENT_MONSTER)
         {
-            if (player->stamina < 2)
+            if (!godmode && player->stamina < 2)
             {
                 printf("Выносливость закончилась! Эвакуация!\n");
                 return TURN_EVACUATE;
             }
 
-            player->stamina -= 2;
+            if (!godmode)
+            {
+                player->stamina -= 2;
+            }
             fight_monster(
-                player,
-                target_entity,
-                last_event,
-                item_names);
+    player,
+    target_entity,
+    last_event,
+    item_names,
+    godmode);
             if (!target_entity->is_alive)
             {
                 (*monsters_defeated)++;
                 player->stats.monsters_defeated++;
             }
 
-            if (player->hp <= 0 || player->stamina <= 0)
+            if (player->hp <= 0 || (!godmode && player->stamina <= 0))
             {
                 return TURN_EVACUATE;
             }
@@ -358,20 +370,24 @@ static TurnResult handle_player_turn(
 
         else if (target_entity->type == ENT_CHEST)
         {
-            if (player->stamina < 2)
+            if (!godmode && player->stamina < 2)
             {
                 printf("Выносливость закончилась! Эвакуация!\n");
                 return TURN_EVACUATE;
             }
 
-            player->stamina -= 2;
+            if (!godmode)
+            {
+                player->stamina -= 2;
+            }
 
             if (open_treasure_chest(
-    player,
-    target_entity,
-    current_floor,
-    last_event,
-    item_names))
+                player,
+                target_entity,
+                current_floor,
+                last_event,
+                item_names,
+                godmode))
 {
     (*chests_opened)++;
 
@@ -423,7 +439,7 @@ static TurnResult handle_player_turn(
 
     if (process_player_move(
         player, map, *player_y, *player_x,
-        moves, emergency_evacuation))
+        moves, emergency_evacuation, godmode))
     {
         return TURN_EVACUATE;
     }
@@ -452,7 +468,8 @@ static int finish_floor(
     Player* player,
     int* current_day,
     int* current_hour,
-    int* current_floor)
+    int* current_floor,
+    int godmode)
 {
     if (player == NULL || current_day == NULL ||
         current_hour == NULL || current_floor == NULL)
@@ -476,14 +493,17 @@ static int finish_floor(
         return 0;
     }
 
-    player->stamina -= 5;
-
-    if (player->stamina <= 0)
+    if (!godmode)
     {
-        player->stamina = 0;
-        printf("\nВы выбились из сил!\n");
-        printf("Необходима эвакуация!\n");
-        return 0;
+        player->stamina -= 5;
+
+        if (player->stamina <= 0)
+        {
+            player->stamina = 0;
+            printf("\nВы выбились из сил!\n");
+            printf("Необходима эвакуация!\n");
+            return 0;
+        }
     }
 
     if (crossed_midnight)
@@ -544,7 +564,8 @@ void adventure(
     Player* player,
     int* current_day,
     int* current_hour,
-    char item_names[MAX_ITEMS][MAX_NAME_LEN])
+    char item_names[MAX_ITEMS][MAX_NAME_LEN],
+    int godmode)
 {
     if (!validate_adventure(player, current_day, current_hour))
     {
@@ -633,7 +654,8 @@ void adventure(
                 &chests_opened,
                 &treasures_found,
                 &mimics_encountered,
-                last_event);
+                last_event,
+                godmode);
 
             if (result == TURN_CONTINUE)
             {
@@ -691,7 +713,8 @@ void adventure(
             player,
             current_day,
             current_hour,
-            &current_floor))
+            &current_floor,
+            godmode))
         {
             write_adventure_diary(
                 expedition_day,
