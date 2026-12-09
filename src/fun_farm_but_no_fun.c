@@ -6,11 +6,15 @@
 #include <time.h>
 #include <windows.h>
 #include <conio.h>
+#include <errno.h>
+#include <limits.h>
 #include "player.h"
 #include "map.h"
 #include "utils.h"
 #include "adventure.h"
 #include "save.h"
+
+
 
 #define DAY_HOURS 24
 
@@ -22,17 +26,81 @@ int main(int argc, char* argv[])
 	SetConsoleOutputCP(CP_UTF8);
 	SetConsoleCP(CP_UTF8);
 
-	srand((unsigned int)time(NULL));
+	const char* load_filename = NULL;
+	unsigned int seed_value = 0;
+	int seed_provided = 0;
+
+	// Разбираем аргументы командной строки.
+	for (int i = 1; i < argc; i++)
+	{
+		if (strcmp(argv[i], "--load") == 0)
+		{
+			if (i + 1 >= argc || argv[i + 1][0] == '-')
+			{
+				printf("Ошибка: после --load укажите имя файла.\n");
+				return 1;
+			}
+
+			load_filename = argv[++i];
+		}
+		else if (strcmp(argv[i], "--seed") == 0)
+		{
+			if (i + 1 >= argc || argv[i + 1][0] == '-')
+			{
+				printf("Ошибка: после --seed укажите целое неотрицательное число.\n");
+				return 1;
+			}
+
+			char* endptr;
+			errno = 0;
+
+			unsigned long parsed_seed = strtoul(argv[++i], &endptr, 10);
+
+			if (errno == ERANGE ||
+				endptr == argv[i] ||
+				*endptr != '\0' ||
+				parsed_seed > UINT_MAX)
+			{
+				printf("Ошибка: некорректное значение --seed.\n");
+				return 1;
+			}
+
+			seed_value = (unsigned int)parsed_seed;
+			seed_provided = 1;
+		}
+		else
+		{
+			printf("Неизвестный аргумент: %s\n", argv[i]);
+			return 1;
+		}
+	}
+
+	// Если seed не задан, используем текущее время.
+	if (seed_provided)
+	{
+		srand(seed_value);
+	}
+	else
+	{
+		srand((unsigned int)time(NULL));
+	}
+
 	int current_day = 1;
 	int current_hour = 8;
 	Player* player = NULL;
 	time_t player_session_start = time(NULL);
 	int userAction;
 
-	if (argc > 1)
+	// Загружаем персонажа, только если указан --load.
+	if (load_filename != NULL)
 	{
 		char save_path[256];
-		sprintf_s(save_path, sizeof(save_path), "data/%s", argv[1]);
+
+		if (sprintf_s(save_path, sizeof(save_path), "data/%s", load_filename) < 0)
+		{
+			printf("Ошибка: слишком длинный путь к файлу сохранения.\n");
+			return 1;
+		}
 
 		if (load_player(
 			&player,
