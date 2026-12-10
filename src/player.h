@@ -84,7 +84,7 @@ typedef struct Player {
     Stats stats;
 } Player;
 
-Player* create_player(void);
+Player* create_player(const char* initial_name);
 void free_player(Player** player);
 void show_player(const Player* player);
 

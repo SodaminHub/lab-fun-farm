@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-Player* create_player(void)
+Player* create_player(const char* initial_name)
 {
     Player* player = malloc(sizeof(Player));
 
@@ -31,13 +31,32 @@ Player* create_player(void)
     player->attack = BASE_ATTACK;
     player->defense = BASE_DEFENSE;
 
-    printf("Введите имя фермера: ");
-
-    if (scanf_s("%31s", player->name, (unsigned)_countof(player->name)) != 1)
+    if (initial_name != NULL)
     {
-        printf("Ошибка ввода имени фермера!\n");
-        free(player);
-        return NULL;
+        if (strlen(initial_name) >= _countof(player->name))
+        {
+            printf("Ошибка: имя фермера слишком длинное!\n");
+            free(player);
+            return NULL;
+        }
+
+        strcpy_s(
+            player->name,
+            _countof(player->name),
+            initial_name
+        );
+    }
+    else
+    {
+        printf("Введите имя фермера: ");
+
+        if (scanf_s("%31s", player->name,
+            (unsigned)_countof(player->name)) != 1)
+        {
+            printf("Ошибка ввода имени фермера!\n");
+            free(player);
+            return NULL;
+        }
     }
 
     return player;

@@ -30,6 +30,8 @@ int main(int argc, char* argv[])
 	unsigned int seed_value = 0;
 	int seed_provided = 0;
 	int godmode = 0;
+	const char* player_name = NULL;
+	int help_requested = 0;
 
 	// Разбираем аргументы командной строки.
 	for (int i = 1; i < argc; i++)
@@ -73,11 +75,40 @@ int main(int argc, char* argv[])
 		{
 			godmode = 1;
 		}
+
+		else if (strcmp(argv[i], "--name") == 0)
+		{
+			if (i + 1 >= argc || argv[i + 1][0] == '-')
+			{
+				printf("Ошибка: после --name укажите имя персонажа.\n");
+				return 1;
+			}
+
+			player_name = argv[++i];
+		}
+
+		else if (strcmp(argv[i], "--help") == 0)
+		{
+			help_requested = 1;
+		}
+
 		else
 		{
 			printf("Неизвестный аргумент: %s\n", argv[i]);
 			return 1;
 		}
+	}
+
+	if (help_requested)
+	{
+		printf("Доступные ключи запуска:\n\n");
+		printf("--load <имя_файла>  - загрузить указанное сохранение\n");
+		printf("--seed <число>      - зафиксировать зерно генератора случайных чисел\n");
+		printf("--godmode           - режим отладки: бесконечные HP и выносливость, сохранение рекордов заблокировано\n");
+		printf("--name <имя>        - задать имя создаваемого персонажа без ручного ввода\n");
+		printf("--help              - вывести справку и завершить работу\n");
+
+		return 0;
 	}
 
 	// Если seed не задан, используем текущее время.
@@ -117,6 +148,19 @@ int main(int argc, char* argv[])
 			player_session_start = time(NULL);
 			printf("Персонаж загружен из файла: %s\n", save_path);
 		}
+	}
+
+	if (player == NULL && player_name != NULL)
+	{
+		player = create_player(player_name);
+
+		if (player == NULL)
+		{
+			printf("Не удалось создать персонажа.\n");
+			return 1;
+		}
+
+		player_session_start = time(NULL);
 	}
 
 	printf("Добро пожаловать!\n");
@@ -191,7 +235,7 @@ int main(int argc, char* argv[])
 				free_player(&player);
 			}
 
-			player = create_player();
+			player = create_player(player_name);
 
 			if (player == NULL) {
 				printf("Не удалось создать персонажа.\n");
