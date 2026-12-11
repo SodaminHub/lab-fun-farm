@@ -102,7 +102,9 @@ static int process_player_move(
     int player_x,
     int* moves,
     int* emergency_evacuation,
-    int godmode)
+    int godmode,
+    Entity* entities,
+    int entity_count)
 {
     (*moves)++;
 
@@ -119,6 +121,25 @@ static int process_player_move(
         int stair_collapsed =
             collapse_floor(map, player_y, player_x);
 
+        // Удаляем сущности, попавшие в бездну.
+        for (int i = 0; i < entity_count; i++)
+        {
+            if (!entities[i].is_alive)
+            {
+                continue;
+            }
+
+            int x = entities[i].x;
+            int y = entities[i].y;
+
+            if (x >= 0 && x < map->width &&
+                y >= 0 && y < map->height &&
+                map->cells[y][x] == ' ')
+            {
+                entities[i].is_alive = 0;
+            }
+        }
+
         if (stair_collapsed && !(*emergency_evacuation))
         {
             *emergency_evacuation = 1;
@@ -126,6 +147,8 @@ static int process_player_move(
             printf("\nЛестница U разрушена! Необходима эвакуация!\n");
         }
     }
+
+ 
 
     if (player->stamina < 0)
     {
@@ -439,9 +462,29 @@ static TurnResult handle_player_turn(
 
     if (process_player_move(
         player, map, *player_y, *player_x,
-        moves, emergency_evacuation, godmode))
+        moves, emergency_evacuation, godmode,
+        entities, entity_count))
     {
         return TURN_EVACUATE;
+    }
+
+    // Удаляем сущности, оказавшиеся в бездне.
+    for (int i = 0; i < entity_count; i++)
+    {
+        if (!entities[i].is_alive)
+        {
+            continue;
+        }
+
+        int x = entities[i].x;
+        int y = entities[i].y;
+
+        if (x >= 0 && x < map->width &&
+            y >= 0 && y < map->height &&
+            map->cells[y][x] == ' ')
+        {
+            entities[i].is_alive = 0;
+        }
     }
 
     if (player->hp <= 0)
